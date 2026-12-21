@@ -7,6 +7,7 @@
 """
 import argparse
 import re
+import tkinter as tk
 import unicodedata
 from pathlib import Path
 
@@ -240,6 +241,205 @@ class QaSession:
         return path
 
 
+class QaApp:
+    """tkinter 交互界面：聊天记录区、知识库分类栏、问题输入区与状态栏。"""
+
+    BG = "#eef2f7"
+    NAVY = "#15324f"
+    BLUE = "#2563eb"
+
+    def __init__(self, root: tk.Tk, history_path: Path = HISTORY_PATH):
+        self.root = root
+        self.history_path = history_path
+        self.session = QaSession()
+        self.last_result = None
+        root.title("AI 基础问答系统")
+        root.geometry("1040x760")
+        root.minsize(920, 660)
+        root.configure(bg=self.BG)
+        root.grid_columnconfigure(0, weight=1)
+        root.grid_rowconfigure(1, weight=1)
+        self._build_header()
+        self._build_body()
+        self._build_input()
+        self._welcome()
+        self.entry.focus_set()
+
+    def _build_header(self) -> None:
+        header = tk.Frame(self.root, bg=self.NAVY)
+        header.grid(row=0, column=0, sticky="ew")
+        title = tk.Label(header, text="人工智能基础问答系统", bg=self.NAVY,
+                         fg="white", font=("Microsoft YaHei UI", 18, "bold"))
+        title.pack(anchor="w", padx=24, pady=14)
+
+    def _build_body(self) -> None:
+        body = tk.Frame(self.root, bg=self.BG)
+        body.grid(row=1, column=0, sticky="nsew", padx=18, pady=(14, 8))
+
+        wrap = tk.Frame(body, bg="#cfd9e6")
+        wrap.pack(side="left", fill="both", expand=True)
+        self.chat = tk.Text(wrap, wrap="word", bd=0, bg="white", fg="#1f2937",
+                            font=("Microsoft YaHei UI", 10), padx=14, pady=12,
+                            spacing1=1, spacing3=1, cursor="arrow",
+                            highlightthickness=0)
+        scrollbar = tk.Scrollbar(wrap, command=self.chat.yview, bd=0,
+                                 highlightthickness=0)
+        self.chat.configure(yscrollcommand=scrollbar.set, state="disabled")
+        scrollbar.pack(side="right", fill="y", padx=1, pady=1)
+        self.chat.pack(side="left", fill="both", expand=True, padx=1, pady=1)
+        self.chat.tag_configure(
+            "user", foreground="#1d4ed8", font=("Microsoft YaHei UI", 10, "bold"))
+        self.chat.tag_configure(
+            "bot", foreground="#111827", font=("Microsoft YaHei UI", 10))
+        self.chat.tag_configure(
+            "meta", foreground="#6b7280", font=("Microsoft YaHei UI", 9))
+        self.chat.tag_configure(
+            "system", foreground="#64748b", font=("Microsoft YaHei UI", 9))
+
+        side_wrap = tk.Frame(body, bg="#cfd9e6", width=286)
+        side_wrap.pack(side="right", fill="y", padx=(14, 0))
+        side_wrap.pack_propagate(False)
+        side = tk.Frame(side_wrap, bg="white")
+        side.pack(fill="both", expand=True, padx=1, pady=1)
+        heading = tk.Label(side, text="知识库分类", bg="white", fg=self.NAVY,
+                           font=("Microsoft YaHei UI", 11, "bold"))
+        heading.pack(anchor="w", padx=14, pady=(12, 4))
+        catalog = tk.Text(side, wrap="word", bd=0, bg="white",
+                          highlightthickness=0, font=("Microsoft YaHei UI", 8),
+                          fg="#334155", padx=14, pady=2, cursor="arrow",
+                          spacing1=0, spacing3=0)
+        catalog.tag_configure("category", foreground=self.BLUE,
+                              font=("Microsoft YaHei UI", 9, "bold"), spacing1=3)
+        for category in CATEGORY_ORDER:
+            questions = [item for item in KNOWLEDGE_BASE
+                         if QUESTION_CATEGORY[item] == category]
+            catalog.insert("end", f"{category}（{len(questions)} 题）\n", "category")
+            for item in questions:
+                catalog.insert("end", f"· {item}\n")
+        catalog.configure(state="disabled")
+        catalog.pack(fill="both", expand=True, padx=0, pady=(0, 6))
+
+    def _build_input(self) -> None:
+        bottom = tk.Frame(self.root, bg=self.BG)
+        bottom.grid(row=2, column=0, sticky="ew", padx=18, pady=(0, 10))
+
+        chips = tk.Frame(bottom, bg=self.BG)
+        chips.pack(fill="x", pady=(0, 8))
+        tk.Label(chips, text="试一试", bg=self.BG, fg="#475569",
+                 font=("Microsoft YaHei UI", 9)).pack(side="left", padx=(0, 6))
+        for question in QUICK_QUESTIONS:
+            button = tk.Button(chips, text=question, bd=0, padx=10, pady=4,
+                               bg="#e2ecff", activebackground="#c9dcff",
+                               fg="#1d4ed8", relief="flat", cursor="hand2",
+                               font=("Microsoft YaHei UI", 9),
+                               command=lambda item=question: self.fill(item))
+            button.pack(side="left", padx=3)
+
+        row = tk.Frame(bottom, bg=self.BG)
+        row.pack(fill="x")
+        self.entry = tk.Entry(row, font=("Microsoft YaHei UI", 11), bd=0,
+                              relief="flat", bg="white", fg="#111827",
+                              insertbackground=self.BLUE, highlightthickness=1,
+                              highlightbackground="#cbd5e1",
+                              highlightcolor=self.BLUE)
+        self.entry.pack(side="left", fill="x", expand=True, ipady=8, padx=(0, 8))
+        self.entry.bind("<Return>", self.send)
+        self.send_button = tk.Button(
+            row, text="发送", command=self.send, bg=self.BLUE, bd=0,
+            padx=22, pady=8, activebackground="#1d4ed8", fg="white",
+            activeforeground="white", relief="flat", cursor="hand2",
+            font=("Microsoft YaHei UI", 10, "bold"))
+        self.send_button.pack(side="left")
+        self.clear_button = tk.Button(
+            row, text="清空", command=self.reset, bg="#e2e8f0", bd=0, padx=16,
+            pady=8, activebackground="#cbd5e1", fg="#334155", relief="flat",
+            cursor="hand2", font=("Microsoft YaHei UI", 10))
+        self.clear_button.pack(side="left", padx=(8, 0))
+
+        self.status = tk.Label(bottom, text="就绪：输入问题后点击“发送”或按回车",
+                               bg=self.BG, fg="#64748b", anchor="w",
+                               font=("Microsoft YaHei UI", 9))
+        self.status.pack(fill="x", pady=(6, 0))
+
+    def _write_chat(self, text: str, tag: str) -> None:
+        self.chat.configure(state="normal")
+        self.chat.insert("end", text, tag)
+        self.chat.configure(state="disabled")
+        self.chat.see("end")
+
+    def _welcome(self) -> None:
+        self._write_chat(
+            "助手：你好！我是 AI 基础问答助手，可以回答人工智能的概念、模型训练、"
+            "学习方式和应用技术问题。\n"
+            f"      输入问题后按回车即可对话，输入“{EXIT_WORD}”结束；"
+            "右侧分类与上方示例可点击填入。\n\n", "system")
+
+    def fill(self, question: str) -> None:
+        if self.session.finished:
+            return
+        self.entry.delete(0, "end")
+        self.entry.insert(0, question)
+        self.entry.focus_set()
+
+    def send(self, event=None):
+        if self.session.finished:
+            return "break"
+        text = self.entry.get().strip()
+        if not text:
+            hint = "请输入问题，例如：什么是机器学习？"
+            self.status.configure(text=hint, fg="#b45309")
+            return "break"
+        self.entry.delete(0, "end")
+        if text == EXIT_WORD:
+            self._write_chat(f"系统：{self.session.finish()}\n"
+                             "      提问记录已保存至 "
+                             f"output/{self.history_path.name}\n", "system")
+            self.session.save_history(self.history_path)
+            self._set_finished()
+            return "break"
+        self._write_chat(f"你：{text}\n", "user")
+        result = self.session.ask(text)
+        self.last_result = result
+        self._write_chat(f"助手：{result['answer']}\n", "bot")
+        self._write_chat(f"    ↳ {format_match(result)}\n\n", "meta")
+        if result["question"]:
+            common = "、".join(sorted(result["common"]))
+            self.status.configure(
+                text=f"第 {len(self.session.history)} 问命中「{result['question']}」"
+                     f"，共同关键词 {common}，交集大小 {result['score']}",
+                fg="#0f766e")
+        else:
+            self.status.configure(
+                text=f"第 {len(self.session.history)} 问未命中，返回统一的未匹配答复",
+                fg="#b45309")
+        return "break"
+
+    def _set_finished(self) -> None:
+        self.entry.configure(state="disabled", disabledbackground="#f1f5f9")
+        self.send_button.configure(state="disabled")
+        self.clear_button.configure(text="重新开始", command=self.reset)
+        self.status.configure(
+            text=f"会话已结束，共提问 {len(self.session.history)} 次", fg="#64748b")
+
+    def reset(self) -> None:
+        self.session = QaSession()
+        self.last_result = None
+        self.chat.configure(state="normal")
+        self.chat.delete("1.0", "end")
+        self.chat.configure(state="disabled")
+        self.entry.configure(state="normal")
+        self.send_button.configure(state="normal")
+        self.clear_button.configure(text="清空", command=self.reset)
+        self._welcome()
+        self.status.configure(text="已清空会话，可以继续提问", fg="#64748b")
+        self.entry.focus_set()
+
+    def on_close(self) -> None:
+        if self.session.history:
+            self.session.save_history(self.history_path)
+        self.root.destroy()
+
+
 def _display_width(text: str) -> int:
     return sum(2 if unicodedata.east_asian_width(char) in ("W", "F") else 1
                for char in text)
@@ -304,11 +504,68 @@ def run_demo(save: bool = True) -> list[str]:
     return lines
 
 
+def plot_knowledge_overview(
+        path: Path = FIG_DIR / "qa_knowledge_overview.png") -> Path:
+    """绘制知识库四个分类的问题数与关联关键词数柱状图。"""
+    import matplotlib
+    matplotlib.use("Agg")
+    from matplotlib import pyplot as plt
+    plt.rcParams["font.sans-serif"] = ["Microsoft YaHei", "SimHei", "DejaVu Sans"]
+    plt.rcParams["axes.unicode_minus"] = False
+
+    question_counts = [len(CATEGORY_QUESTIONS[category])
+                       for category in CATEGORY_ORDER]
+    keyword_counts = [
+        len(set().union(*(QUESTION_KEYWORDS[item]
+                          for item in CATEGORY_QUESTIONS[category])))
+        for category in CATEGORY_ORDER]
+    fig, ax = plt.subplots(figsize=(7.6, 3.6), dpi=200)
+    positions = list(range(len(CATEGORY_ORDER)))
+    width = 0.36
+    bars_questions = ax.bar([x - width / 2 for x in positions], question_counts,
+                            width, label="问题数", color="#3b82f6")
+    bars_keywords = ax.bar([x + width / 2 for x in positions], keyword_counts,
+                           width, label="关联关键词数", color="#f59e0b")
+    ax.bar_label(bars_questions, padding=2, fontsize=9)
+    ax.bar_label(bars_keywords, padding=2, fontsize=9)
+    ax.set_xticks(positions)
+    ax.set_xticklabels(CATEGORY_ORDER, fontsize=10)
+    ax.set_ylabel("数量（个）", fontsize=10)
+    ax.set_ylim(0, max(keyword_counts) * 1.2)
+    ax.tick_params(axis="y", labelsize=9)
+    ax.grid(axis="y", color="#e5e7eb", lw=0.8)
+    ax.set_axisbelow(True)
+    ax.legend(fontsize=9, loc="upper right", framealpha=0.95)
+    for spine in ("top", "right"):
+        ax.spines[spine].set_visible(False)
+    fig.tight_layout()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(path, bbox_inches="tight")
+    plt.close(fig)
+    return path
+
+
+def run_gui(history_path: Path = HISTORY_PATH) -> None:
+    root = tk.Tk()
+    app = QaApp(root, history_path)
+    root.protocol("WM_DELETE_WINDOW", app.on_close)
+    root.mainloop()
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="实验三 内容1：人工智能基础问答系统")
-    parser.add_argument("--demo", action="store_true", help="运行演示对话并保存记录")
-    parser.parse_args()
-    run_demo()
+    parser.add_argument("--demo", action="store_true",
+                        help="不打开窗口，运行演示对话并保存记录")
+    parser.add_argument("--chart", action="store_true", help="只生成知识库分类概览图")
+    args = parser.parse_args()
+    if args.demo:
+        run_demo()
+        return
+    plot_knowledge_overview()
+    if args.chart:
+        print("知识库分类概览图已保存：figures/qa_knowledge_overview.png")
+        return
+    run_gui()
 
 
 if __name__ == "__main__":
