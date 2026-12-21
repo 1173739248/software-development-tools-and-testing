@@ -1,0 +1,23 @@
+test_aliases_and_case (test_ai_qa_system.ExtractKeywordsTest.test_aliases_and_case) ... ok
+test_chinese_keywords (test_ai_qa_system.ExtractKeywordsTest.test_chinese_keywords) ... ok
+test_longest_match_masks_shorter_keyword (test_ai_qa_system.ExtractKeywordsTest.test_longest_match_masks_shorter_keyword) ... ok
+test_noise_returns_empty_set (test_ai_qa_system.ExtractKeywordsTest.test_noise_returns_empty_set) ... ok
+test_build_index_reproducible (test_ai_qa_system.KnowledgeBaseTest.test_build_index_reproducible) ... ok
+test_keyword_set_and_categories (test_ai_qa_system.KnowledgeBaseTest.test_keyword_set_and_categories) ... ok
+test_knowledge_base_size_and_content (test_ai_qa_system.KnowledgeBaseTest.test_knowledge_base_size_and_content) ... ok
+test_alias_question_match (test_ai_qa_system.MatchQuestionTest.test_alias_question_match) ... ok
+test_comparison_match (test_ai_qa_system.MatchQuestionTest.test_comparison_match) ... ok
+test_definition_match (test_ai_qa_system.MatchQuestionTest.test_definition_match) ... ok
+test_every_question_matches_itself (test_ai_qa_system.MatchQuestionTest.test_every_question_matches_itself) ... ok
+test_index_candidates_match_full_scan (test_ai_qa_system.MatchQuestionTest.test_index_candidates_match_full_scan) ... ok
+test_python_role_match (test_ai_qa_system.MatchQuestionTest.test_python_role_match) ... ok
+test_tie_keeps_earlier_question (test_ai_qa_system.MatchQuestionTest.test_tie_keeps_earlier_question) ... ok
+test_unmatched_returns_fallback (test_ai_qa_system.MatchQuestionTest.test_unmatched_returns_fallback) ... ok
+test_gui_send_exit_and_reset (test_ai_qa_system.QaAppTest.test_gui_send_exit_and_reset) ... ok
+test_finish_message_and_save_history (test_ai_qa_system.QaSessionTest.test_finish_message_and_save_history) ... ok
+test_history_records_each_question (test_ai_qa_system.QaSessionTest.test_history_records_each_question) ... ok
+
+----------------------------------------------------------------------
+Ran 18 tests in 0.529s
+
+OK
